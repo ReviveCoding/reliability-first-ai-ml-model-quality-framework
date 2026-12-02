@@ -206,28 +206,28 @@ def load_cfpb(
     if not path.exists():
         raise FileNotFoundError(f'CFPB path not found: {path}')
 
+    def sample_csv(csv_path: Path) -> pd.DataFrame:
+        effective = _resolve_sampling_strategy(csv_path, sampling_strategy)
+        if effective == 'head':
+            result = normalize_cfpb(
+                _read_csv(csv_path, nrows=max(sample_size * 2, sample_size))
+            ).head(sample_size)
+            result.attrs['effective_sampling_strategy'] = 'head'
+            return result
+        if effective == 'duckdb':
+            return _duckdb_reservoir_sample_csv(csv_path, sample_size, random_state)
+        if effective == 'reservoir':
+            return _reservoir_sample_csv(csv_path, sample_size, random_state, source_chunksize)
+        raise ValueError(
+            f'Unknown sampling_strategy={sampling_strategy!r}; '
+            'use auto, duckdb, reservoir, or head.'
+        )
+
     if path.suffix.lower() == '.7z':
         try:
             import py7zr  # noqa: F401
         except ImportError as e:
             raise ImportError('Install py7zr to read .7z files, or extract the CSV first.') from e
-
-        def sample_csv(csv_path: Path) -> pd.DataFrame:
-            effective = _resolve_sampling_strategy(csv_path, sampling_strategy)
-            if effective == 'head':
-                result = normalize_cfpb(
-                    _read_csv(csv_path, nrows=max(sample_size * 2, sample_size))
-                ).head(sample_size)
-                result.attrs['effective_sampling_strategy'] = 'head'
-                return result
-            if effective == 'duckdb':
-                return _duckdb_reservoir_sample_csv(csv_path, sample_size, random_state)
-            if effective == 'reservoir':
-                return _reservoir_sample_csv(csv_path, sample_size, random_state, source_chunksize)
-            raise ValueError(
-                f'Unknown sampling_strategy={sampling_strategy!r}; '
-                'use auto, duckdb, reservoir, or head.'
-            )
 
         if archive_cache_dir is not None:
             csv_path = _cached_archive_csv(path, Path(archive_cache_dir))
@@ -242,19 +242,7 @@ def load_cfpb(
                     raise FileNotFoundError('No CSV found inside .7z archive.')
                 df = sample_csv(csvs[0])
     else:
-        effective = _resolve_sampling_strategy(path, sampling_strategy)
-        if effective == 'head':
-            df = normalize_cfpb(_read_csv(path, nrows=max(sample_size * 2, sample_size))).head(sample_size)
-            df.attrs['effective_sampling_strategy'] = 'head'
-        elif effective == 'duckdb':
-            df = _duckdb_reservoir_sample_csv(path, sample_size, random_state)
-        elif effective == 'reservoir':
-            df = _reservoir_sample_csv(path, sample_size, random_state, source_chunksize)
-        else:
-            raise ValueError(
-                f'Unknown sampling_strategy={sampling_strategy!r}; '
-                'use auto, duckdb, reservoir, or head.'
-            )
+        df = sample_csv(path)
 
     attrs = dict(df.attrs)
     result = df.sample(frac=1, random_state=random_state).reset_index(drop=True)

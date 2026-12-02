@@ -29,3 +29,23 @@ def test_rerank_many_uses_one_batched_predict_call():
     assert len(reranker.model.last_pairs) == 4
     assert results[0].rankings[0][0] == 1
     assert results[1].rankings[0][0] == 2
+
+
+def test_rerank_many_keeps_stable_ties_across_model_calls():
+    class BoundedModel:
+        def __init__(self):
+            self.sizes = []
+
+        def predict(self, pairs, batch_size, show_progress_bar):
+            self.sizes.append(len(pairs))
+            return [0.5] * len(pairs)
+
+    reranker = CrossEncoderReranker.__new__(CrossEncoderReranker)
+    reranker.model = BoundedModel()
+    reranker.device = 'cpu'
+    reranker.batch_size = 1
+    candidates = [1, 0] * 40
+    results = reranker.rerank_many(['one', 'empty'], ['a', 'b'], [candidates, []])
+    assert max(reranker.model.sizes) == 32
+    assert [doc_id for doc_id, _ in results[0].rankings] == candidates
+    assert results[1].rankings == []

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import islice
 
 
 @dataclass
@@ -64,7 +65,7 @@ class CrossEncoderReranker:
         docs: list[str],
         candidate_lists: list[list[int]],
     ) -> list[RerankResult]:
-        """Rerank all query-candidate pairs in one batched model call.
+        """Rerank query-candidate pairs in bounded blocks.
 
         Batching avoids hundreds of small GPU launches during evidence
         evaluation while preserving one independently sorted result per query.
@@ -87,34 +88,22 @@ class CrossEncoderReranker:
                 for candidates in sanitized
             ]
 
-        flat_pairs: list[tuple[str, str]] = []
-        offsets: list[tuple[int, int]] = []
-        cursor = 0
-        for query, candidates in zip(queries, sanitized):
-            start = cursor
-            flat_pairs.extend((query, docs[idx]) for idx in candidates)
-            cursor += len(candidates)
-            offsets.append((start, cursor))
-
-        if flat_pairs:
-            raw_scores = self.model.predict(
-                flat_pairs,
-                batch_size=self.batch_size,
-                show_progress_bar=False,
-            )
-            scores = [float(score) for score in raw_scores]
-        else:
-            scores = []
-
-        results: list[RerankResult] = []
-        for candidates, (start, end) in zip(sanitized, offsets):
-            rankings = sorted(
-                zip(candidates, scores[start:end]),
-                key=lambda item: item[1],
-                reverse=True,
-            )
-            results.append(RerankResult(True, self.device, rankings))
-        return results
+        positions = (
+            (query_id, doc_id)
+            for query_id, candidates in enumerate(sanitized)
+            for doc_id in candidates
+        )
+        rankings: list[list[tuple[int, float]]] = [[] for _ in queries]
+        # Keep several model batches per invocation, but never materialize the whole corpus.
+        block_size = self.batch_size * 32
+        while block := list(islice(positions, block_size)):
+            pairs = [(queries[query_id], docs[doc_id]) for query_id, doc_id in block]
+            scores = self.model.predict(pairs, batch_size=self.batch_size, show_progress_bar=False)
+            for (query_id, doc_id), score in zip(block, scores, strict=True):
+                rankings[query_id].append((doc_id, float(score)))
+        for ranking in rankings:
+            ranking.sort(key=lambda item: item[1], reverse=True)
+        return [RerankResult(True, self.device, ranking) for ranking in rankings]
 
     def rerank(self, query: str, docs: list[str], candidate_indices: list[int]) -> RerankResult:
         return self.rerank_many([query], docs, [candidate_indices])[0]
