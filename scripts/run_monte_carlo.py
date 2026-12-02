@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.metadata
 import json
 import os
 import platform
@@ -20,13 +19,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 
 from model_quality.simulation.scenarios import load_monte_carlo_config, spawn_run_seeds
+from model_quality.utils import package_version as _package_version
+
+
+def _update_file_digest(digest, path: Path) -> None:
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            digest.update(chunk)
 
 
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
-    with path.open('rb') as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b''):
-            h.update(chunk)
+    _update_file_digest(h, path)
     return h.hexdigest()
 
 
@@ -45,16 +49,9 @@ def _code_tree_sha256() -> str:
         rel = path.relative_to(ROOT).as_posix().encode('utf-8')
         h.update(rel)
         h.update(b'\0')
-        h.update(path.read_bytes())
+        _update_file_digest(h, path)
         h.update(b'\0')
     return h.hexdigest()
-
-
-def _package_version(name: str) -> str | None:
-    try:
-        return importlib.metadata.version(name)
-    except importlib.metadata.PackageNotFoundError:
-        return None
 
 
 def _run_signature(*, scenario: str, seed: int, sample_size: int, enable_lightgbm: bool, config_path: Path) -> dict:
