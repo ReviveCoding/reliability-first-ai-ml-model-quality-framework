@@ -5,7 +5,7 @@ import pandas as pd
 
 def telemetry_metrics(tel: pd.DataFrame) -> dict:
     return {
-        'unsupported_claim_rate': float(tel['unsupported_claim_proxy'].mean()),
+        'unsupported_claim_proxy_rate': float(tel['unsupported_claim_proxy'].mean()),
         'task_completion_rate': float(tel['task_completion'].mean()),
         'latency_p50_ms': float(tel['latency_ms'].quantile(0.50)),
         'latency_p95_ms': float(tel['latency_ms'].quantile(0.95)),
