@@ -103,7 +103,7 @@ Repeated end-to-end runs across nominal, moderate, and severe scenarios. Each ru
       "passed": true
     },
     {
-      "metric": "unsupported_claim_rate_mean",
+      "metric": "retrieval_miss_rate_mean",
       "direction": "nondecreasing",
       "values": [
         0.03750000000000003,

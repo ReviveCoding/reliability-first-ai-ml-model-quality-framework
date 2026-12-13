@@ -108,7 +108,7 @@ def _extract_row(scenario: str, seed: int, outputs: Path) -> dict:
         'evaluated_rows': model.get('evaluated_rows'),
         'evidence_recall_at_5': evidence.get('recall_at_5'),
         'context_precision': evidence.get('context_precision'),
-        'unsupported_claim_rate': evidence.get('unsupported_claim_rate'),
+        'retrieval_miss_rate': evidence.get('retrieval_miss_rate'),
         'max_psi': drift.get('max_psi'),
         'min_ks_pvalue': drift.get('min_ks_pvalue'),
         'training_serving_skew': drift.get('training_serving_skew'),
@@ -133,7 +133,7 @@ def _build_summary(raw: pd.DataFrame, scenario_order: list[str], base_seed: int)
     metrics = [
         'macro_f1', 'pr_auc', 'ece', 'brier', 'log_loss', 'worst_slice_f1',
         'macro_f1_ci_low', 'selection_test_macro_f1_gap', 'evaluated_rows',
-        'evidence_recall_at_5', 'context_precision', 'unsupported_claim_rate',
+        'evidence_recall_at_5', 'context_precision', 'retrieval_miss_rate',
         'max_psi', 'training_serving_skew', 'task_completion_rate',
         'latency_p95_ms', 'regression_flag_rate', 'human_review_rate',
     ]
@@ -178,7 +178,7 @@ def _champion_distribution(raw: pd.DataFrame) -> pd.DataFrame:
 def _monotonicity(summary: pd.DataFrame, order: list[str]) -> dict:
     indexed = summary.set_index('scenario').loc[order]
     decreasing = ['macro_f1_mean', 'pr_auc_mean', 'worst_slice_f1_mean', 'evidence_recall_at_5_mean', 'context_precision_mean', 'task_completion_rate_mean']
-    increasing = ['log_loss_mean', 'unsupported_claim_rate_mean', 'max_psi_mean', 'latency_p95_ms_mean', 'regression_flag_rate_mean', 'human_review_rate_mean']
+    increasing = ['log_loss_mean', 'retrieval_miss_rate_mean', 'max_psi_mean', 'latency_p95_ms_mean', 'regression_flag_rate_mean', 'human_review_rate_mean']
     checks = []
     for metric in decreasing:
         vals = indexed[metric].to_list()

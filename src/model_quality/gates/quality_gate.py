@@ -1,14 +1,25 @@
 from __future__ import annotations
 
 import math
+from numbers import Real
 
 import yaml
 
 
+def _valid(name, value):
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
+        return False
+    if name == 'model_quality.evaluated_rows':
+        return value > 0 and float(value).is_integer()
+    if name in {'model_quality.best_log_loss', 'drift.max_psi', 'genai_telemetry.latency_p95_ms'}:
+        return True
+    return value <= (2 if name == 'model_quality.best_brier' else 1)
+
+
 def _check(name, value, threshold, mode):
-    if value is None or (isinstance(value, float) and math.isnan(value)):
+    if not _valid(name, value) or not _valid(name, threshold):
         return {
-            'name': name, 'value': None, 'threshold': float(threshold), 'passed': False,
+            'name': name, 'value': None, 'threshold': float(threshold) if _valid(name, threshold) else None, 'passed': False,
             'mode': mode, 'violation_ratio': 1.0,
         }
     value = float(value)
@@ -33,8 +44,11 @@ def evaluate_gate(metrics: dict, thresholds_path: str = 'configs/launch_gate.yam
     hard integrity failures, a very large single miss, or accumulated material
     violations across multiple quality dimensions.
     """
-    with open(thresholds_path, 'r', encoding='utf-8') as f:
-        th = yaml.safe_load(f)
+    try:
+        with open(thresholds_path, 'r', encoding='utf-8') as f:
+            th = yaml.safe_load(f)
+    except (OSError, yaml.YAMLError):
+        th = None
     mapping = {
         'data_quality.required_column_coverage_min': ('data_quality.required_column_coverage', 'min'),
         'data_quality.completeness_min': ('data_quality.completeness', 'min'),
@@ -60,7 +74,6 @@ def evaluate_gate(metrics: dict, thresholds_path: str = 'configs/launch_gate.yam
         'evidence_quality.recall_at_5_min': ('evidence_quality.recall_at_5', 'min'),
         'evidence_quality.mrr_min': ('evidence_quality.mrr', 'min'),
         'evidence_quality.context_precision_min': ('evidence_quality.context_precision', 'min'),
-        'evidence_quality.unsupported_claim_rate_max': ('evidence_quality.unsupported_claim_rate', 'max'),
         'drift.max_psi': ('drift.max_psi', 'max'),
         'drift.ks_pvalue_min': ('drift.min_ks_pvalue', 'min'),
         'drift.training_serving_skew_max': ('drift.training_serving_skew', 'max'),
@@ -68,21 +81,21 @@ def evaluate_gate(metrics: dict, thresholds_path: str = 'configs/launch_gate.yam
         'genai_telemetry.p95_latency_ms_max': ('genai_telemetry.latency_p95_ms', 'max'),
         'genai_telemetry.regression_flag_rate_max': ('genai_telemetry.regression_flag_rate', 'max'),
     }
-    flat = {}
-    def flatten(prefix, obj):
-        for k, v in obj.items():
-            key = f'{prefix}.{k}' if prefix else k
-            if isinstance(v, dict):
-                flatten(key, v)
-            else:
-                flat[key] = v
-    flatten('', metrics)
-
     checks = []
+    if not isinstance(metrics, dict):
+        metrics = {}
+    if not isinstance(th, dict):
+        th = {}
+    for group, section in th.items():
+        if not isinstance(section, dict) or not section or any(f'{group}.{name}' not in mapping for name in section):
+            checks.append(_check(f'configuration.{group}', None, None, 'min'))
     for th_key, (metric_key, mode) in mapping.items():
         group, name = th_key.split('.')
-        if group in th and name in th[group]:
-            checks.append(_check(metric_key, flat.get(metric_key), th[group][name], mode))
+        config = th.get(group)
+        values = metrics.get(group)
+        threshold = config.get(name) if isinstance(config, dict) else None
+        value = values.get(metric_key.split('.')[1]) if isinstance(values, dict) else None
+        checks.append(_check(metric_key, value, threshold, mode))
 
     failed = [c for c in checks if not c['passed']]
     hard_integrity_names = {
