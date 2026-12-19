@@ -23,17 +23,18 @@ Three-seed baseline stability audit:
 .\05_run_transformer_3seed_stability_audit.ps1
 ```
 
-Class-weighted challenger:
+For the class-weighted challenger, run the following command after the three-seed audit. The launcher searches for a compatible audit directory. Pass `-BaselineAuditRoot` to select a particular run.
 
 ```powershell
-.\06_run_class_weighted_transformer_3seed_challenger.ps1 `
-  -BaselineAuditRoot ".\sa\s_20260612_234110"
+.\06_run_class_weighted_transformer_3seed_challenger.ps1
 ```
 
-Final documentation and cleanup:
+## Check the published decision
+
+The [model decision](FINAL_MODEL_DECISION.md) records the selected classifier and fallback. Inspect the [experimental evidence](EXPERIMENTAL_EVIDENCE.md) and run the release verifier from the repository root.
 
 ```powershell
-.\07_finalize_model_decision_and_github_cleanup.ps1
+python scripts/verify_release_contract.py --repo .
 ```
 
 ## Split roles
