@@ -67,7 +67,7 @@ def _aggregate(detail: pd.DataFrame, prefix: str) -> dict:
     rank_col = f'{prefix}_rank'
     precision_col = f'{prefix}_precision_at_k'
     recall = float(detail[hit_col].mean()) if len(detail) else 0.0
-    mrr = float(detail[rank_col].dropna().map(lambda r: 1.0 / r).mean()) if detail[rank_col].notna().any() else 0.0
+    mrr = float((1.0 / detail[rank_col].astype(float)).fillna(0.0).mean()) if len(detail) else 0.0
     precision = float(detail[precision_col].mean()) if len(detail) else 0.0
     return {'recall_at_5': recall, 'mrr': mrr, 'context_precision': precision}
 
@@ -150,7 +150,7 @@ def evaluate_evidence_quality(
         'recall_at_5': final['recall_at_5'],
         'mrr': final['mrr'],
         'context_precision': final['context_precision'],
-        'unsupported_claim_rate': float(1.0 - final['recall_at_5']),
+        'retrieval_miss_rate': float(1.0 - final['recall_at_5']),
         'bm25_recall_at_5': baseline['recall_at_5'],
         'bm25_mrr': baseline['mrr'],
         'bm25_context_precision': baseline['context_precision'],
@@ -163,3 +163,18 @@ def evaluate_evidence_quality(
         'case_count': int(len(detail)),
     }
     return metrics, detail
+
+
+def evaluate_claim_support(judgments: pd.DataFrame) -> dict:
+    """Aggregate separately adjudicated generated claims, one row per claim."""
+    if judgments.empty or not {'claim_id', 'claim', 'supported'} <= set(judgments):
+        raise ValueError('Provide claim_id, claim and supported for each generated claim')
+    for field in ('claim_id', 'claim'):
+        if judgments[field].isna().any() or judgments[field].astype(str).str.strip().eq('').any():
+            raise ValueError(f'Missing {field}')
+    if judgments['claim_id'].astype(str).str.strip().duplicated().any():
+        raise ValueError('Duplicate claim_id')
+    supported = judgments['supported']
+    if not pd.api.types.is_bool_dtype(supported) or supported.isna().any():
+        raise ValueError('Each claim requires a boolean support judgment')
+    return {'claim_count': len(judgments), 'unsupported_claim_rate': float((~supported).mean())}

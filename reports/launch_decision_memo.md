@@ -1,5 +1,7 @@
 # Launch Decision Memo
 
+Correction. MRR includes all 150 queries, counting eight misses per method as zero. Each original hit-only MRR was multiplied by 142/150. The 10% retrieval miss ceiling is now expressed once as 90% minimum recall. Generated claims were not evaluated.
+
 **Decision:** REVIEW
 
 ## Failed checks
@@ -37,10 +39,9 @@
 | model_quality.evaluated_rows                       | 3000           |      50     | True     | min    |        0          |
 | model_quality.macro_f1_ci_low                      |    0.555091    |       0.45  | True     | min    |        0          |
 | model_quality.selection_test_macro_f1_gap          |    0.00549749  |       0.15  | True     | max    |        0          |
-| evidence_quality.recall_at_5                       |    0.946667    |       0.5   | True     | min    |        0          |
-| evidence_quality.mrr                               |    0.531338    |       0.4   | True     | min    |        0          |
+| evidence_quality.recall_at_5                       |    0.946667    |       0.9   | True     | min    |        0          |
+| evidence_quality.mrr                               |    0.503       |       0.4   | True     | min    |        0          |
 | evidence_quality.context_precision                 |    0.412       |       0.5   | False    | min    |        0.176      |
-| evidence_quality.unsupported_claim_rate            |    0.0533333   |       0.1   | True     | max    |        0          |
 | drift.max_psi                                      |    0.251338    |       0.25  | False    | max    |        0.00535242 |
 | drift.min_ks_pvalue                                |    0.000640522 |       0.001 | False    | min    |        0.359478   |
 | drift.training_serving_skew                        |    0           |       0.15  | True     | max    |        0          |

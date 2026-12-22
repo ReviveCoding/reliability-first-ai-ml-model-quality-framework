@@ -23,10 +23,9 @@ model_quality:
   macro_f1_ci_low_min: 0.45
   selection_test_macro_f1_gap_max: 0.15
 evidence_quality:
-  recall_at_5_min: 0.50
+  recall_at_5_min: 0.90  # equivalent to the previous 10% retrieval miss ceiling
   mrr_min: 0.40
   context_precision_min: 0.50
-  unsupported_claim_rate_max: 0.10
 drift:
   max_psi: 0.25
   ks_pvalue_min: 0.001

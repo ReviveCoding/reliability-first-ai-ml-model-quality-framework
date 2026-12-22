@@ -2,7 +2,7 @@
 
 ```json
 {
-  "unsupported_claim_rate": 0.029,
+  "unsupported_claim_proxy_rate": 0.029,
   "task_completion_rate": 0.971,
   "latency_p50_ms": 1045.08305850815,
   "latency_p95_ms": 1660.8444753296328,

@@ -45,7 +45,7 @@ def test_monotonicity_supports_single_scenario_runs():
         'context_precision_mean': 0.6,
         'task_completion_rate_mean': 0.9,
         'log_loss_mean': 0.5,
-        'unsupported_claim_rate_mean': 0.1,
+        'retrieval_miss_rate_mean': 0.1,
         'max_psi_mean': 0.05,
         'latency_p95_ms_mean': 1500,
         'regression_flag_rate_mean': 0.03,
