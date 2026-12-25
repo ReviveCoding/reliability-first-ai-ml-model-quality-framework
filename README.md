@@ -320,3 +320,5 @@ consistently.
 Current launch state: **REVIEW**. No model is represented as an approved
 production champion.
 <!-- FINAL_MODEL_DECISION_END -->
+
+[Technical report](TECHNICAL_REPORT.md)
