@@ -16,27 +16,33 @@
 \setlength{\tabcolsep}{4.5pt}
 \raggedbottom
 \setlength{\emergencystretch}{3em}
-\newcommand{\sub}[1]{\par\medskip{\large\bfseries\sffamily\color{Ink}#1\par}\nobreak}
+\newcommand{\sub}[1]{\subsection{#1}}
 \newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{Teal}#1\par}\nobreak}
-\newcommand{\chaptertitle}[2]{\newpage\pdfbookmark[0]{#2}{part\thepage}\kicker{#1}\vspace{1pt}{\raggedright\color{Ink}\sffamily\fontsize{21}{24}\selectfont\bfseries #2\par}\vspace{5pt}}
+
 \newcommand{\mathline}[1]{\par\begingroup
 \setlength{\fboxsep}{9pt}\sbox0{$\displaystyle #1$}
 \colorbox{Mist}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][c]{\color{Ink}\ifdim\wd0>.92\linewidth\resizebox{.92\linewidth}{!}{\usebox0}\else\usebox0\fi}}\par\endgroup}
 \newcommand{\entry}[2]{\par\noindent\hangindent=2.7em\hangafter=1\makebox[2.7em][l]{\textsf{\bfseries\color{Muted}#1}}#2\par}
+\setcounter{secnumdepth}{1}
+\clubpenalty=7000\widowpenalty=7000\displaywidowpenalty=7000
 \makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-2.6ex plus -.6ex minus -.1ex}{.7ex}{\raggedright\color{Ink}\LARGE\sffamily\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-1.6ex plus -.2ex}{.2ex}{\raggedright\color{Teal}\large\sffamily\bfseries}}
 \def\ps@research{\def\@oddhead{\hbox to\textwidth{\color{Teal}\rule{15pt}{3pt}\hspace{7pt}\small\sffamily\bfseries RESEARCH\hfill\color{Muted}\footnotesize reliability-first-ai-ml-model-quality-framework}}
 \def\@oddfoot{\hbox to\textwidth{\sffamily\footnotesize\color{Muted}Jinwoo Bae\hfill Technical report\quad\textcolor{Teal}{\bfseries\thepage}}}
 \let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
 \makeatother
 \pagestyle{research}
 \begin{document}
+
+
 \color{Ink}
 \linespread{1.075}\selectfont
 
 
 \pdfbookmark[0]{Class weighting and the least accurate complaint slice}{opening}
 
-\kicker{01\quad RESEARCH QUESTION}
+\kicker{RESEARCH QUESTION}
 
 {\raggedright\fontsize{25}{28}\selectfont\sffamily\bfseries Class weighting and the least accurate complaint slice\par}
 
@@ -46,11 +52,11 @@
 
 The frozen text-classification comparison asks whether weighting classes improves the Transformer across seeds and slices. The answer depends on which observations receive equal weight. Macro-F1 gives each class equal influence. Worst-slice F1 records the weakest evaluated subgroup.
 
-\sub{Main finding}
+\textsf{\bfseries\color{Teal}Principal finding.}\enspace
 
 A lower worst-slice score need not refer to the subgroup that originally had the lowest score. Reweighting can improve that subgroup while another becomes the limiting one.
 
-\sub{Paired design}
+\section{Paired design}
 
 Hold the 19,996 input rows fixed. Pair the unweighted and square-root-balanced Transformer runs at seeds 7, 17 and 27. Calculate the weighted score minus the unweighted score for each seed and split. For F1, a change greater than 0.000001 counts as improvement. Average the paired differences. A minimum over slices can move to a different subgroup after retraining, so inspect the underlying slice results as well.
 
@@ -65,11 +71,27 @@ Unweighted and class-weighted fits & Macro and worst-slice F1 & Matched seeds \\
 \bottomrule
 \end{tabular}\par\endgroup
 
-\vfill{\small\sffamily\color{Muted}Source revision\quad\href{https://github.com/ReviveCoding/reliability-first-ai-ml-model-quality-framework/tree/96233cbf825c1a4d3f25f5c2a018cb8a93f89ef9}{\texttt{96233cbf825c}}\hfill Recorded evidence \enspace 2\quad Analysis \enspace 3\quad Audit \enspace 4\par}
+
 
 \normalsize
 
-\chaptertitle{02\quad EVIDENCE}{Experimental record}
+
+
+\section{How weighting changes a text classifier}
+
+The comparison fixes 19,996 input rows. Keep the same preprocessing, split identities, training schedule and label map for seeds 7, 17 and 27. The challenger changes the relative charge assigned to each class under square-root balancing. Weighting examples by class modifies the optimal probability output even if the representation has enough capacity for the unweighted problem.
+
+\subsection{Conditional optimum under class weights}
+
+Let $\eta_j=P(Y=j\mid X=x)$, let $w_j>0$ and choose probabilities $p_j$ on the simplex. With weighted cross entropy the pointwise objective and solution are
+
+\mathline{L(p)=-\sum_j w_j\eta_j\log p_j,\qquad p_j^\star={w_j\eta_j\over\sum_k w_k\eta_k}.}
+
+Set the derivative of the constrained objective to zero, giving $p_j=w_j\eta_j/\lambda$. Summation determines $\lambda$. Convexity establishes the minimum on the support and zero-probability classes follow by continuity. Dividing by $w_j$ and renormalizing inverts this ideal map. For a finite model the inversion is a diagnostic requiring separate calibration data.
+
+For a minority class given four times the weight of the majority, a true probability of 0.25 becomes $1/(1+0.75)=0.5714$ in the two-class population optimum. An argmax decision can change even without new predictive information. Macro F1 can therefore increase while calibration or a particular group's classification worsens.
+
+\section{Results for the specified comparison}
 
 \begingroup 
 
@@ -96,7 +118,73 @@ About 45\% of the aggregate selection improvement appears in the test point esti
 
 \endgroup
 
-\chaptertitle{03\quad ANALYSIS}{Which subgroup determines the minimum?}
+
+
+\section{What varied across the three fits}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18332\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.15452\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.15452\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.16921\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.16921\dimexpr\linewidth-45pt\relax}>{\raggedright\arraybackslash}p{0.16921\dimexpr\linewidth-45pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Sample & \bfseries\color{Teal} Seed & \bfseries\color{Teal} Macro F1 & \bfseries\color{Teal} PR area & \bfseries\color{Teal} ECE & \bfseries\color{Teal} Worst F1 \\
+\midrule
+Selection & 7 & 0.04308 & 0.03555 & 0.00140 & \ensuremath{-}0.05238 \\
+Selection & 17 & 0.04967 & 0.02536 & \ensuremath{-}0.00671 & 0 \\
+Selection & 27 & 0.00733 & \ensuremath{-}0.00795 & \ensuremath{-}0.00125 & 0.03939 \\
+Test & 7 & 0.01927 & 0.01932 & \ensuremath{-}0.00414 & \ensuremath{-}0.05349 \\
+Test & 17 & 0.02489 & 0.01483 & \ensuremath{-}0.00702 & \ensuremath{-}0.12053 \\
+Test & 27 & 0.00084 & 0.00024 & \ensuremath{-}0.00678 & 0.06095 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+Differences are weighted minus unweighted. Higher F1 and PR area are favorable, whereas lower calibration error is favorable. All three test macro differences are positive, but the gain for seed 27 is less than one thousandth. Worst-slice differences for the three seeds are approximately \ensuremath{-}0.0535, \ensuremath{-}0.1205 and +0.0609. The adverse mean is driven by two runs. Reporting only the best seed would reverse the direction.
+
+\subsection{What the baseline model table measures}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.1\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.13\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.14\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.13\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.13\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.15\dimexpr\linewidth-54pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Text model & \bfseries\color{Teal} N & \bfseries\color{Teal} F1 & \bfseries\color{Teal} PR area & \bfseries\color{Teal} ECE & \bfseries\color{Teal} Brier & \bfseries\color{Teal} Min. F1 \\
+\midrule
+TF-IDF & 3000 & 0.6306 & 0.6707 & 0.1430 & 0.2703 & 0.3311 \\
+Temperature & 3000 & 0.6306 & 0.6752 & 0.0229 & 0.2397 & 0.3311 \\
+LightGBM & 3000 & 0.4117 & 0.9995 & 0.1091 & 0.1888 & 0 \\
+Transformer & 3000 & 0.5889 & 0.6984 & 0.0517 & 0.2342 & 0.2150 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+The separate classifier table has 3,000 evaluated rows per model. Temperature scaling leaves the TF-IDF model's macro F1 fixed while changing its ECE from about 0.143 to 0.023. For logits $z$ and positive scalar $T$, $z_i>z_j$ if and only if $z_i/T>z_j/T$. Softmax is increasing in each numerator with a common denominator, so the within-example argmax is unchanged. Across examples the denominator can change differently, explaining a change in a one-versus-rest ranking measure.
+
+The LightGBM row combines a very high recorded PR area with zero minimum slice F1. Before using that area to select a classifier, check the averaging convention, the classes eligible for one-versus-rest scoring and the prediction columns aligned to the labels. A zero minimum indicates a failed slice under the recorded decision rule regardless of the area summary.
+
+\subsection{Sampling the minimum}
+
+For a paired repeat, store predictions on the same complaints for every seed, draw complaint identities once and recompute confusion matrices and all eligible slice scores in each arm. Take the minimum inside each draw. Freezing the original poorest slice would condition on its observed identity and miss changes in which subgroup determines the gate. If a class disappears, follow the prespecified support rule in both arms.
+
+The unweighted Transformer remains the candidate, the temperature-scaled logistic model the operational fallback and the overall decision under review. The class-weighted fit cannot be promoted on aggregate F1 under the stated slice requirement.
+
+\section{Replaying the selection rule before opening test outcomes}
+
+The train partition supplies square-root balancing weights. Both configurations fit for two epochs. Calibration macro F1 selects a checkpoint within the run, and a disjoint selection partition decides whether to advance the weighted configuration. The test split has only a confirmation role. Count a difference as positive only when it exceeds $10^{-6}$, with values inside the numerical tolerance treated as ties.
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.38703\dimexpr\linewidth-27pt\relax}>{\raggedright\arraybackslash}p{0.18813\dimexpr\linewidth-27pt\relax}>{\raggedright\arraybackslash}p{0.26626\dimexpr\linewidth-27pt\relax}>{\raggedright\arraybackslash}p{0.15857\dimexpr\linewidth-27pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Selection check & \bfseries\color{Teal} Observed & \bfseries\color{Teal} Required & \bfseries\color{Teal} Outcome \\
+\midrule
+Mean macro F1 change & +0.033361 & At least \ensuremath{-}0.005 & Pass \\
+Positive macro F1 seeds & 3 & At least 2 & Pass \\
+Mean worst-slice change & \ensuremath{-}0.004329 & At least +0.04 & Fail \\
+Positive worst-slice seeds & 1 & At least 2 & Fail \\
+Mean ECE change & \ensuremath{-}0.002189 & At most +0.02 & Pass \\
+Mean PR area change & +0.017652 & At least \ensuremath{-}0.01 & Pass \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+The mean worst-slice improvement misses its selection requirement by 0.044329. With three equally weighted seeds, changing a single seed would require increasing its difference by 0.132987 to close that mean gap. The count requirement would additionally require the change to occur on a previously nonpositive seed. These are arithmetic sensitivities, not a prescription for editing the recorded fits.
+
+The separate test confirmation needs a mean worst-slice improvement of at least 0.02 and improvements on at least two seeds. It misses by 0.057691 with one positive seed. Neither the numerical comparison tolerance nor a more precise reading of the rounded macro score could reverse the decision.
+
+\section{Which subgroup determines the minimum?}
 
 For a common set of nonempty slices, denote baseline F1 by $a_j$, candidate F1 by $b_j$ and change by $d_j$. Work within one seed. Let $i$ minimize baseline F1 and $k$ minimize candidate F1. Keep tied minima in the diagnostic record.
 
@@ -125,33 +213,27 @@ The change in the minimum lies between the paired changes for the new and old we
 
 In this illustration the original pair of slice scores is 0.50 and 0.60. The first improves to 0.55 in every row. The overall minimum can still fall by 0.10. The three recorded seed changes cannot identify the underlying slice switches without their per-slice scores.
 
-\chaptertitle{04\quad VERIFICATION}{Training variation and evaluation variation}
+
+
+\section{Reproducing the comparison}
 
 \kicker{Audit unit\quad training seed}
 
 Reconstruct class confusion matrices within each frozen slice and seed. Record label support and the zero-denominator rule. Join the old and new minima to the same slice identifiers before inspecting changes. Keep selection and final test separate when examining the source of the decline.
 
-\sub{Statistical considerations}
-
-Reusing one evaluation panel across training seeds creates two sources of uncertainty. A paired change on unit $i$ under fit $s$ can reflect a difficult unit, a favorable fit or their interaction. Consider the diagnostic crossed-effects model
-
-\mathline{D_{si}=\mu+A_s+B_i+E_{si},\qquad \operatorname{Var}(\bar D)=\frac{\sigma_A^2}{S}+\frac{\sigma_B^2}{N}+\frac{\sigma_E^2}{SN}.}
-
-The variance expression follows when the three centered effects are mutually independent and independent across their own indices. Each fit effect enters the grand mean with weight $1/S$, each unit effect with weight $1/N$ and each residual with weight $1/(SN)$. New fits reduce the first component while leaving the second unchanged.
-
-This model applies directly to additive differences. For nonlinear metrics, rebuild each metric after resampling the units and use identical unit draws across fits. Report the distribution across fits separately. With only a few seeds, fitting all variance components can itself be unstable. A leave-one-fit-out comparison measures leverage without assuming normal seed effects.
-
 \sub{Selection and audit}
 
 The class-weighted candidate was rejected. The unweighted Transformer remains the candidate under review and temperature-scaled TF-IDF logistic regression remains the fallback. The smaller demonstration run has a separate release decision. Check the three seed pairs in the frozen evaluation directory against the delta summary and final model decision. Three fits on the same examples measure sensitivity to fitting randomness. They do not establish stability across new complaint populations.
 
-\chaptertitle{05\quad SOURCES}{Evidence and references}
 
-\sub{reliability-first-ai-ml-model-quality-framework}
 
-{\small\sffamily\color{Muted}The repository links below identify the evidence revision. The additional calculations on pages 2 and 3 use the stated inputs and assumptions.\par}
+\section{Study records and references}
+
+\subsection{Source files at the evidence revision}
 
 \begingroup\small\raggedright
+
+
 
 \entry{R1}{\href{https://github.com/ReviveCoding/reliability-first-ai-ml-model-quality-framework/blob/96233cbf825c1a4d3f25f5c2a018cb8a93f89ef9/README.md}{Project documentation}}
 
@@ -163,13 +245,29 @@ The class-weighted candidate was rejected. The unweighted Transformer remains th
 
 \entry{R5}{\href{https://github.com/ReviveCoding/reliability-first-ai-ml-model-quality-framework/blob/96233cbf825c1a4d3f25f5c2a018cb8a93f89ef9/docs/artifacts/final_evaluation/weighted_challenger_report.md}{docs/\allowbreak{}artifacts/\allowbreak{}final\_\allowbreak{}evaluation/\allowbreak{}weighted\_\allowbreak{}challenger\_\allowbreak{}report.md}}
 
+
+
+\entry{E1}{\href{https://github.com/ReviveCoding/reliability-first-ai-ml-model-quality-framework/blob/96233cbf825c1a4d3f25f5c2a018cb8a93f89ef9/docs/artifacts/final_evaluation/model_test_leaderboard.csv}{docs/\allowbreak{}artifacts/\allowbreak{}final\_\allowbreak{}evaluation/\allowbreak{}model\_\allowbreak{}test\_\allowbreak{}leaderboard.csv}}
+
+\entry{E2}{\href{https://github.com/ReviveCoding/reliability-first-ai-ml-model-quality-framework/blob/96233cbf825c1a4d3f25f5c2a018cb8a93f89ef9/docs/artifacts/final_evaluation/baseline_3seed_metrics.csv}{docs/\allowbreak{}artifacts/\allowbreak{}final\_\allowbreak{}evaluation/\allowbreak{}baseline\_\allowbreak{}3seed\_\allowbreak{}metrics.csv}}
+
+\entry{E3}{\href{https://github.com/ReviveCoding/reliability-first-ai-ml-model-quality-framework/blob/96233cbf825c1a4d3f25f5c2a018cb8a93f89ef9/docs/artifacts/final_evaluation/baseline_3seed_summary.csv}{docs/\allowbreak{}artifacts/\allowbreak{}final\_\allowbreak{}evaluation/\allowbreak{}baseline\_\allowbreak{}3seed\_\allowbreak{}summary.csv}}
+
 \endgroup
 
-\sub{Methods and data}
+\subsection{Methods and data}
+
+
 
 F1 [M1] and precision-recall performance [M2] expose different aspects of imbalanced classification. Probability calibration [M3] matters for the fallback. The minimum slice is determined afresh on each fit.
 
+
+
+\textsf{\color{Teal}[S1]} Class weighting changes the losses used in training. The release decision also evaluates group-specific error after converting probabilities into actions.
+
 \begingroup\small\raggedright
+
+
 
 \entry{M1}{\href{https://arxiv.org/abs/1402.1892}{Zachary Chase Lipton, Charles Elkan, Balakrishnan Narayanaswamy (2014). Thresholding Classifiers to Maximize F1 Score. arXiv 1402.1892.}}
 
@@ -179,9 +277,15 @@ F1 [M1] and precision-recall performance [M2] expose different aspects of imbala
 
 \entry{M4}{\href{https://doi.org/10.1214/aos/1176344552}{B. Efron (1979). Bootstrap Methods: Another Look at the Jackknife. Annals of Statistics. 10.1214/aos/1176344552}}
 
+
+
+\entry{S1}{\href{https://www.ijcai.org/Proceedings/01/Papers/133.pdf}{Charles Elkan (2001). The foundations of cost-sensitive learning. IJCAI, 973-978.}}
+
 \endgroup
 
-\vfill\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+\medskip\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+
+
 
 {\small\sffamily\href{https://github.com/ReviveCoding/reliability-first-ai-ml-model-quality-framework}{ReviveCoding / reliability-first-ai-ml-model-quality-framework}\par}
 
